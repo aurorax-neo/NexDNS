@@ -1150,14 +1150,17 @@ async fn probe_upstream_latency(
         s.apply_proxy_config(&proxy_cfg, default_mode);
         s.set_connect_ip_version(&connect_ip_version);
         let mut req = hickory_proto::op::Message::query();
+        req.metadata.recursion_desired = true;
         req.add_query(hickory_proto::op::Query::query(
             hickory_proto::rr::Name::from_ascii("example.com.").unwrap(),
             hickory_proto::rr::RecordType::A,
         ));
         if let Ok(bytes) = req.to_vec() {
-            if s.query(&bytes, std::time::Duration::from_millis(3500)).await.is_ok() {
-                ok = true;
-                rtt = Some((start.elapsed().as_micros() as f64) / 1000.0);
+            if let Ok(resp) = s.query(&bytes, std::time::Duration::from_millis(3500)).await {
+                if resp.metadata.response_code == hickory_proto::op::ResponseCode::NoError {
+                    ok = true;
+                    rtt = Some((start.elapsed().as_micros() as f64) / 1000.0);
+                }
             }
         }
     }
@@ -1470,6 +1473,7 @@ async fn test_single_upstream(
         s.set_connect_ip_version(&connect_ip_ver);
 
         let mut req = hickory_proto::op::Message::query();
+        req.metadata.recursion_desired = true;
         req.add_query(hickory_proto::op::Query::query(
             hickory_proto::rr::Name::from_ascii("example.com.").unwrap(),
             hickory_proto::rr::RecordType::A,
@@ -1477,12 +1481,19 @@ async fn test_single_upstream(
 
         if let Ok(bytes) = req.to_vec() {
             match s.query(&bytes, std::time::Duration::from_millis(3500)).await {
-                Ok(_) => {
+                Ok(resp) if resp.metadata.response_code == hickory_proto::op::ResponseCode::NoError => {
                     let rtt = (start.elapsed().as_micros() as f64) / 1000.0;
                     return Json(SingleUpstreamTestResponse {
                         ok: true,
                         latency_ms: Some(rtt),
                         error: None,
+                    });
+                }
+                Ok(resp) => {
+                    return Json(SingleUpstreamTestResponse {
+                        ok: false,
+                        latency_ms: None,
+                        error: Some(format!("上游返回异常状态码: {:?}", resp.metadata.response_code)),
                     });
                 }
                 Err(e) => {
@@ -2023,6 +2034,7 @@ async fn tool_query_dns(
     };
 
     let mut req_msg = hickory_proto::op::Message::query();
+    req_msg.metadata.recursion_desired = true;
     let fqdn = format!("{}.", domain_clean);
     let name = hickory_proto::rr::Name::from_str(&fqdn)
         .map_err(|e| (StatusCode::BAD_REQUEST, format!("非法域名格式: {}", e)))?;

@@ -6,6 +6,16 @@
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-11
+
+### 🚀 Features
+- **升级高抗封锁、长期稳定的中国大陆直连无污染 `overseas` 节点组**：针对商业 VPN/DNS 域名易遭 SNI 关键字封锁的问题，经中国大陆物理网卡直连与 `rustls/webpki-roots` HTTP/2 `POST` 双轮严格校验，将默认 `overseas` 升级为 7 个高稳定海外加密节点——涵盖德国 OpenNameserver 公益基金会（`ns2`/`ns3`/`ns4.opennameserver.org`）、奥地利 Applied Privacy 基金会（`doh.applied-privacy.net`）、卢森堡国家科研教育网 RESTENA（`kaitain.restena.lu`），以及**免发送任何域名 SNI 字段**的 Yandex Global Anycast 官方纯 IP 证书节点（`https://77.88.8.8/dns-query` / `https://77.88.8.1/dns-query`，从 TLS 协议层免疫 SNI 关键字阻断）；启动时自动清理并无感迁移 `v0.1.9 ~ v0.1.13` 旧失效直连节点。
+
+### 🐛 Bug Fixes
+- **修复控制台测速、实时拨测与后台预取漏设 `RD=1` (`recursion_desired`) 导致严格递归上游返回空记录的问题**：为全量合成探测请求显式补齐 `recursion_desired = true` 并校验 `NoError` 响应状态码，同时在 `#proxy=none` 直连模式下显式调用 `reqwest` `.no_proxy()` 彻底隔离宿主环境变量代理。
+- **修复移动端（iOS Brave 等浏览器）登录页表单位置偏下问题**：重构登录页视口布局为 `min-h-[100dvh]` + 移动端 `pt-[clamp(3.25rem,10svh,6rem)]` 黄金视觉偏上居中（解决 iOS `WKWebView` `100vh` 计入顶底工具栏高度导致卡片大幅下移的问题），并将移动端输入框字号适配为 `16px` 消除聚焦自动放大偏移。
+- **修复浏览器前进/后退历史状态缺失无法返回上一页的问题**：将页面路由切换从 `history.replaceState` 升级为标准 `history.pushState` 历史栈管理并监听 `popstate` 事件，完整恢复桌面端前进/后退按钮与移动端滑动返回手势。
+
 ## [0.1.13] - 2026-11-26
 
 ### 🐛 Bug Fixes

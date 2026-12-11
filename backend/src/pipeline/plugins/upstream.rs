@@ -381,6 +381,7 @@ impl UpstreamServer {
         }
 
         if !has_proxy {
+            builder = builder.no_proxy();
             match self.connect_ip_version.as_str() {
                 "ipv4" => {
                     builder = builder.local_address(IpAddr::V4(Ipv4Addr::UNSPECIFIED));

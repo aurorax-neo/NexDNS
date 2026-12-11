@@ -768,6 +768,7 @@ impl PipelineEngine {
                     tokio::spawn(async move {
                         use std::str::FromStr;
                         let mut req = Message::query();
+                        req.metadata.recursion_desired = true;
                         if let Ok(name) = hickory_proto::rr::Name::from_str(&format!("{}.", qname)) {
                             req.add_query(hickory_proto::op::Query::query(name, qtype));
                             let mut sub_ctx = QueryContext::new(

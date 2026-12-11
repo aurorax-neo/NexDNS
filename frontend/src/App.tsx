@@ -25,17 +25,31 @@ import { UpstreamsPage } from './pages/UpstreamsPage';
 import { RewritesPage } from './pages/RewritesPage';
 import { SettingsPage } from './pages/SettingsPage';
 
+const VALID_TABS = new Set([
+  'overview',
+  'querylog',
+  'filtering',
+  'routing',
+  'pipeline',
+  'upstreams',
+  'rewrites',
+  'settings',
+]);
+
+function readTabFromLocation(): string {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  return tab && VALID_TABS.has(tab) ? tab : 'overview';
+}
+
 export function App() {
   const [currentUser, setCurrentUser] = useState<string | null>(() => {
     return localStorage.getItem('nexdns_user');
   });
   const [authChecked, setAuthChecked] = useState(false);
 
-  // 持久化 Tab 状态至 URL，避免页面刷新画面抖动
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    const params = new URLSearchParams(window.location.search);
-    return params.get('tab') || 'overview';
-  });
+  // 持久化 Tab 状态至 URL 并维护完整的浏览器 History 栈，支持前进/后退与移动端滑动返回
+  const [activeTab, setActiveTab] = useState<string>(() => readTabFromLocation());
   const [isDark, setIsDark] = useState<boolean>(() => {
     const saved = localStorage.getItem('nexdns_theme');
     if (saved) return saved === 'dark';
@@ -44,6 +58,40 @@ export function App() {
     }
     return true;
   });
+
+  const navigateToTab = React.useCallback((nextTab: string) => {
+    const target = VALID_TABS.has(nextTab) ? nextTab : 'overview';
+    const currentUrlTab = readTabFromLocation();
+    if (target === activeTab && currentUrlTab === target) {
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', target);
+    window.history.pushState({ tab: target }, '', url.toString());
+    setActiveTab(target);
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [activeTab]);
+
+  useEffect(() => {
+    // 首次加载时仅将当前历史记录槽位补齐规范化 state（不破坏前进/后退栈）
+    const initialTab = readTabFromLocation();
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('tab') !== initialTab || window.history.state?.tab !== initialTab) {
+      url.searchParams.set('tab', initialTab);
+      window.history.replaceState({ tab: initialTab }, '', url.toString());
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const stateTab =
+        event.state && typeof event.state.tab === 'string' && VALID_TABS.has(event.state.tab)
+          ? event.state.tab
+          : readTabFromLocation();
+      setActiveTab(stateTab);
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   useEffect(() => {
     api.getMe().then((res) => {
@@ -65,12 +113,6 @@ export function App() {
     await api.logout();
     setCurrentUser(null);
   };
-
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    url.searchParams.set('tab', activeTab);
-    window.history.replaceState({}, '', url.toString());
-  }, [activeTab]);
 
   useEffect(() => {
     if (isDark) {
@@ -127,7 +169,7 @@ export function App() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
+                  onClick={() => navigateToTab(item.id)}
                   className={`min-h-[34px] px-3 text-xs font-medium rounded-md flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 ${
                     isActive
                       ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 shadow-xs border border-neutral-200 dark:border-neutral-700/60'
@@ -178,7 +220,7 @@ export function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => navigateToTab(item.id)}
                 className={`whitespace-nowrap min-h-[36px] px-3.5 text-xs font-medium rounded-md flex items-center gap-1.5 shrink-0 transition-colors ${
                   isActive
                     ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 shadow-xs border border-neutral-300 dark:border-neutral-700/60'
@@ -195,9 +237,9 @@ export function App() {
 
       {/* 主体内容视图 */}
       <main className="flex-1 max-w-[1700px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === 'overview' && <OverviewPage onNavigate={setActiveTab} />}
+        {activeTab === 'overview' && <OverviewPage onNavigate={navigateToTab} />}
         {activeTab === 'pipeline' && <PipelinePage />}
-        {activeTab === 'querylog' && <QueryLogPage onNavigate={setActiveTab} />}
+        {activeTab === 'querylog' && <QueryLogPage onNavigate={navigateToTab} />}
         {activeTab === 'filtering' && <FilteringPage />}
         {activeTab === 'routing' && <RoutingPage />}
         {activeTab === 'upstreams' && <UpstreamsPage />}

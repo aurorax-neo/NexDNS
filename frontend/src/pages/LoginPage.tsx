@@ -31,8 +31,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#f6f6f5] dark:bg-[#0b0b0a] flex items-center justify-center p-4">
-      <div className="w-full max-w-[400px] bg-white dark:bg-surface-1 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-xl p-8 space-y-6 animate-in fade-in-50 zoom-in-95 duration-200">
+    <div className="min-h-[100dvh] bg-[#f6f6f5] dark:bg-[#0b0b0a] flex flex-col items-center justify-start sm:justify-center px-4 pt-[clamp(3.25rem,10svh,6rem)] pb-10 sm:p-4">
+      <div className="w-full max-w-[400px] bg-white dark:bg-surface-1 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-xl p-6 sm:p-8 space-y-6 animate-in fade-in-50 zoom-in-95 duration-200">
         {/* Logo 与产品名称 */}
         <div className="text-center space-y-2">
           <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white mx-auto shadow-md shadow-cyan-950/40">
@@ -66,8 +66,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
+                autoCapitalize="none"
+                autoCorrect="off"
                 required
-                className="w-full min-h-[40px] pl-9 pr-3 bg-white dark:bg-surface-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-cyan-500 transition-colors"
+                className="w-full min-h-[42px] sm:min-h-[40px] pl-9 pr-3 text-base sm:text-xs bg-white dark:bg-surface-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-cyan-500 transition-colors"
                 placeholder="请输入管理员账户"
               />
             </div>
@@ -84,7 +86,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                className="w-full min-h-[40px] pl-9 pr-3 bg-white dark:bg-surface-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-cyan-500 transition-colors"
+                className="w-full min-h-[42px] sm:min-h-[40px] pl-9 pr-3 text-base sm:text-xs bg-white dark:bg-surface-2 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 placeholder-neutral-400 focus:outline-none focus:border-cyan-500 transition-colors"
                 placeholder="请输入密码"
               />
             </div>
@@ -93,7 +95,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
           <button
             type="submit"
             disabled={loading}
-            className="w-full min-h-[40px] mt-2 inline-flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white font-medium rounded-lg shadow-sm transition-colors disabled:opacity-50"
+            className="w-full min-h-[42px] sm:min-h-[40px] mt-2 inline-flex items-center justify-center gap-2 bg-cyan-600 hover:bg-cyan-500 text-white text-sm sm:text-xs font-medium rounded-lg shadow-sm transition-colors disabled:opacity-50"
           >
             <span>{loading ? '正在验证...' : '登录系统'}</span>
             <ArrowRight className="w-4 h-4 align-icon" />

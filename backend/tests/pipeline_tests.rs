@@ -1288,7 +1288,7 @@ async fn test_config_defaults_anti_pollution_unification_and_custom_domain_overr
     use nexdns::pipeline::plugins::upstream::{ForwardPlugin, UpstreamGroup, UpstreamServer};
 
     // 1. Fresh config defaults: routing.enabled=true, fallback_timeout_ms=800, upstreams.timeout_ms=4000, cache.max_ttl=1800,
-    //    and overseas contains lan-108 verified direct-reachable encrypted DoH resolvers (never 1.1.1.1 / 94.140.14.140 / 9.9.9.11)
+    //    and overseas contains mainland-direct verified institutional & zero-SNI IP-SAN encrypted DoH resolvers
     let def_cfg = AppConfig::default();
     assert!(def_cfg.routing.enabled);
     assert!(def_cfg.routing.anti_pollution.is_none());
@@ -1296,12 +1296,13 @@ async fn test_config_defaults_anti_pollution_unification_and_custom_domain_overr
     assert_eq!(def_cfg.upstreams.timeout_ms, 4000);
     assert_eq!(def_cfg.cache.max_ttl, 1800);
     assert!(!def_cfg.upstreams.overseas.iter().any(|u| u.contains("1.1.1.1/dns-query#proxy=none")));
-    assert!(!def_cfg.upstreams.overseas.iter().any(|u| u.contains("94.140.14.140")));
-    assert!(def_cfg.upstreams.overseas.iter().any(|u| u.contains("194.242.2.2")));
+    assert!(!def_cfg.upstreams.overseas.iter().any(|u| u.contains("194.242.2.2")));
+    assert!(def_cfg.upstreams.overseas.iter().any(|u| u.contains("213.202.211.221")));
+    assert!(def_cfg.upstreams.overseas.iter().any(|u| u.contains("146.255.56.98")));
     assert!(def_cfg.upstreams.overseas.iter().any(|u| u.contains("158.64.1.29")));
-    assert!(def_cfg.upstreams.overseas.iter().any(|u| u.contains("185.95.218.43")));
+    assert!(def_cfg.upstreams.overseas.iter().any(|u| u == "https://77.88.8.8/dns-query#proxy=none"));
 
-    // 2. Legacy anti_pollution fields & dead overseas nodes (v0.1.9-v0.1.12) are cleanly normalized & migrated
+    // 2. Legacy anti_pollution fields & dead overseas nodes (v0.1.9-v0.1.13) are cleanly normalized & migrated
     let legacy_yaml = r#"
 anti_pollution: true
 routing:
@@ -1309,18 +1310,27 @@ routing:
   anti_pollution: true
 upstreams:
   overseas:
-    - "https://94.140.14.140/dns-query#sni=dns.adguard-dns.com&proxy=none"
-    - "https://168.95.1.1/dns-query#sni=dns.hinet.net&proxy=none"
-    - "https://101.101.101.101/dns-query#sni=dns.twnic.tw&proxy=none"
-    - "https://9.9.9.11/dns-query#sni=dns11.quad9.net&proxy=none"
+    - "https://194.242.2.2/dns-query#sni=dns.mullvad.net&proxy=none"
+    - "https://194.242.2.4/dns-query#sni=base.dns.mullvad.net&proxy=none"
+    - "https://158.64.1.29/dns-query#sni=kaitain.restena.lu&proxy=none"
+    - "https://185.228.169.9/doh/security-filter/#sni=doh.cleanbrowsing.org&proxy=none"
+    - "https://185.95.218.43/dns-query#sni=dns.digitale-gesellschaft.ch&proxy=none"
+    - "https://77.88.8.8/dns-query#sni=common.dot.dns.yandex.net&proxy=none"
 "#;
     let mut parsed: AppConfig = serde_yaml::from_str(legacy_yaml).unwrap();
     parsed.normalize();
     assert!(parsed.routing.enabled, "旧版开启了 anti_pollution 时应自动升级启用统一智能分流防污染引擎");
     assert!(parsed.routing.anti_pollution.is_none());
-    assert!(!parsed.upstreams.overseas.iter().any(|u| u.contains("94.140.14.140")));
-    assert!(!parsed.upstreams.overseas.iter().any(|u| u.contains("168.95.1.1")));
-    assert!(parsed.upstreams.overseas.iter().any(|u| u.contains("194.242.2.2")));
+    assert!(!parsed.upstreams.overseas.iter().any(|u| u.contains("194.242.2.2")));
+    assert!(!parsed.upstreams.overseas.iter().any(|u| u.contains("185.228.169.9")));
+    assert!(!parsed.upstreams.overseas.iter().any(|u| u.contains("common.dot.dns.yandex.net")));
+    assert!(parsed.upstreams.overseas.iter().any(|u| u.contains("213.202.211.221")));
+    assert!(parsed.upstreams.overseas.iter().any(|u| u == "https://77.88.8.8/dns-query#proxy=none"));
+    assert_eq!(
+        parsed.upstreams.overseas.iter().filter(|u| u.contains("158.64.1.29")).count(),
+        1,
+        "保留节点去重无重复"
+    );
     let dumped = serde_yaml::to_string(&parsed).unwrap();
     assert!(!dumped.contains("anti_pollution"), "独立 anti_pollution 字段合并入 routing.enabled 后不再序列化");
 
@@ -1577,4 +1587,55 @@ async fn test_doh_sni_with_socks5_pins_exact_ip_and_preserves_tls_sni_and_h2_alp
         client_hello.windows(3).any(|w| w == b"\x02h2"),
         "TLS ClientHello must advertise HTTP/2 ALPN 'h2'"
     );
+}
+
+#[tokio::test]
+#[ignore]
+async fn test_live_overseas_doh_probe() {
+    use std::time::{Duration, Instant};
+    use hickory_proto::op::Query;
+    use nexdns::config::ProxyConfig;
+    use nexdns::pipeline::plugins::upstream::UpstreamServer;
+
+    let candidates = nexdns::config::UpstreamsConfig::default().overseas;
+
+    let mut req1 = Message::query();
+    req1.metadata.recursion_desired = true;
+    req1.add_query(Query::query(Name::from_str("www.google.com.").unwrap(), RecordType::A));
+    let b1 = req1.to_vec().unwrap();
+
+    let mut req2 = Message::query();
+    req2.metadata.recursion_desired = true;
+    req2.add_query(Query::query(Name::from_str("x.com.").unwrap(), RecordType::A));
+    let b2 = req2.to_vec().unwrap();
+
+    let proxy_cfg = ProxyConfig::default();
+    let mut handles = Vec::new();
+    for raw in candidates {
+        let b1c = b1.clone();
+        let b2c = b2.clone();
+        let pcfg = proxy_cfg.clone();
+        handles.push(tokio::spawn(async move {
+            let mut srv = UpstreamServer::parse("overseas", &raw).unwrap();
+            srv.apply_proxy_config(&pcfg, "none");
+            let t0 = Instant::now();
+            let r1 = srv.query(&b1c, Duration::from_millis(4500)).await;
+            let cold_ms = t0.elapsed().as_secs_f64() * 1000.0;
+            let t1 = Instant::now();
+            let r2 = srv.query(&b2c, Duration::from_millis(4500)).await;
+            let warm_ms = t1.elapsed().as_secs_f64() * 1000.0;
+            (raw, cold_ms, warm_ms, r1, r2)
+        }));
+    }
+
+    for h in handles {
+        let (raw, cold_ms, warm_ms, r1, r2) = h.await.unwrap();
+        let m1 = r1.unwrap_or_else(|e| panic!("{} failed google.com: {}", raw, e));
+        let m2 = r2.unwrap_or_else(|e| panic!("{} failed x.com: {}", raw, e));
+        let g_ips: Vec<String> = m1.answers.iter().filter_map(|a| match a.data { RData::A(ip) => Some(ip.0.to_string()), _ => None }).collect();
+        let x_ips: Vec<String> = m2.answers.iter().filter_map(|a| match a.data { RData::A(ip) => Some(ip.0.to_string()), _ => None }).collect();
+        assert!(!g_ips.is_empty(), "{} returned empty answers for www.google.com", raw);
+        assert!(!x_ips.is_empty(), "{} returned empty answers for x.com", raw);
+        println!("RUSTLS PASS | warm={:5.1}ms cold={:6.1}ms | {} | google={:?} x={:?}", warm_ms, cold_ms, raw, g_ips, x_ips);
+    }
 }

@@ -52,12 +52,13 @@ upstreams:
   - https://8.8.8.8/dns-query#sni=dns.google&proxy=default
   - https://8.8.4.4/dns-query#sni=dns.google&proxy=default
   - https://1.1.1.1/dns-query#proxy=default
-  - https://194.242.2.2/dns-query#sni=dns.mullvad.net&proxy=default
+  - https://9.9.9.9/dns-query#sni=dns.quad9.net&proxy=default
   overseas:
-  - https://194.242.2.2/dns-query#sni=dns.mullvad.net&proxy=none
-  - https://194.242.2.4/dns-query#sni=base.dns.mullvad.net&proxy=none
+  - https://213.202.211.221/dns-query#sni=ns2.opennameserver.org&proxy=none
+  - https://81.169.136.222/dns-query#sni=ns3.opennameserver.org&proxy=none
+  - https://185.181.61.24/dns-query#sni=ns4.opennameserver.org&proxy=none
+  - https://146.255.56.98/query#sni=doh.applied-privacy.net&proxy=none
   - https://158.64.1.29/dns-query#sni=kaitain.restena.lu&proxy=none
-  - https://185.228.169.9/doh/security-filter/#sni=doh.cleanbrowsing.org&proxy=none
-  - https://185.95.218.43/dns-query#sni=dns.digitale-gesellschaft.ch&proxy=none
-  - https://185.95.218.42/dns-query#sni=dns.digitale-gesellschaft.ch&proxy=none
+  - https://77.88.8.8/dns-query#proxy=none
+  - https://77.88.8.1/dns-query#proxy=none
   timeout_ms: 4000

@@ -262,16 +262,18 @@ impl Default for UpstreamsConfig {
                 "https://8.8.8.8/dns-query#sni=dns.google&proxy=default".to_string(),
                 "https://8.8.4.4/dns-query#sni=dns.google&proxy=default".to_string(),
                 "https://1.1.1.1/dns-query#proxy=default".to_string(),
-                "https://194.242.2.2/dns-query#sni=dns.mullvad.net&proxy=default".to_string(),
+                "https://9.9.9.9/dns-query#sni=dns.quad9.net&proxy=default".to_string(),
             ],
-            // 海外无代理防污染直连备用组（全部经纯国内宽带 lan-108 实机 HTTP/2 POST 报文拨测验证 100% 直连通达、无污染返回真实境外 IP）
+            // 海外无代理防污染直连备用组（全部经中国大陆物理网卡直连 + rustls/webpki-roots HTTP/2 POST 严格校验无污染：
+            // 涵盖欧洲国家级科研网 NREN、公益隐私基金会及免 SNI 纯 IP 证书 Anycast 骨干节点，免疫 SNI 关键字封锁）
             overseas: vec![
-                "https://194.242.2.2/dns-query#sni=dns.mullvad.net&proxy=none".to_string(),
-                "https://194.242.2.4/dns-query#sni=base.dns.mullvad.net&proxy=none".to_string(),
+                "https://213.202.211.221/dns-query#sni=ns2.opennameserver.org&proxy=none".to_string(),
+                "https://81.169.136.222/dns-query#sni=ns3.opennameserver.org&proxy=none".to_string(),
+                "https://185.181.61.24/dns-query#sni=ns4.opennameserver.org&proxy=none".to_string(),
+                "https://146.255.56.98/query#sni=doh.applied-privacy.net&proxy=none".to_string(),
                 "https://158.64.1.29/dns-query#sni=kaitain.restena.lu&proxy=none".to_string(),
-                "https://185.228.169.9/doh/security-filter/#sni=doh.cleanbrowsing.org&proxy=none".to_string(),
-                "https://185.95.218.43/dns-query#sni=dns.digitale-gesellschaft.ch&proxy=none".to_string(),
-                "https://185.95.218.42/dns-query#sni=dns.digitale-gesellschaft.ch&proxy=none".to_string(),
+                "https://77.88.8.8/dns-query#proxy=none".to_string(),
+                "https://77.88.8.1/dns-query#proxy=none".to_string(),
             ],
             timeout_ms: 4000,
         }
@@ -516,6 +518,10 @@ impl AppConfig {
             if !is_direct {
                 return false;
             }
+            // 注意：77.88.8.8 / 77.88.8.1 带 yandex.net SNI 时会被 GFW 重置，但纯 IP 证书免 SNI 模式直连稳定可用
+            if (u.contains("://77.88.8.8/") || u.contains("://77.88.8.1/")) && u.contains("yandex.net") {
+                return true;
+            }
             const DEAD_DIRECT_HOSTS: &[&str] = &[
                 "://1.1.1.1/",
                 "://1.0.0.1/",
@@ -531,10 +537,14 @@ impl AppConfig {
                 "://9.9.9.10/",
                 "://149.112.112.11/",
                 "://149.112.112.112/",
-                "://77.88.8.8/",
-                "://77.88.8.1/",
                 "://208.67.222.222/",
                 "://208.67.220.220/",
+                "://194.242.2.2/",
+                "://194.242.2.4/",
+                "://185.228.168.9/",
+                "://185.228.169.9/",
+                "://185.95.218.42/",
+                "://185.95.218.43/",
             ];
             DEAD_DIRECT_HOSTS.iter().any(|pat| u.contains(pat))
         };
